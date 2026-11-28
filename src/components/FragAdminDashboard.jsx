@@ -2647,8 +2647,57 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                         </table>
                       </div>
                     </div>
-                  </div>
 
+                    {/* Decant Size Popularity */}
+                    {(dvr?.topDecantSizes?.length > 0 || dvr?.topFilteredDecantSizes?.length > 0) && (
+                      <div className="mt-5 pt-4 border-t border-slate-800/60">
+                        <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Decant Size Popularity</div>
+                        <div className="grid grid-cols-2 gap-3">
+                          {/* WhatsApp Leads by Size */}
+                          {dvr?.topDecantSizes?.length > 0 && (
+                            <div>
+                              <div className="text-[10px] text-slate-500 uppercase tracking-wider mb-2">By WhatsApp Leads</div>
+                              <div className="space-y-1.5">
+                                {dvr.topDecantSizes.slice(0, 6).map((s, i) => {
+                                  const max = dvr.topDecantSizes[0]?.count || 1;
+                                  return (
+                                    <div key={i} className="flex items-center gap-2">
+                                      <span className="text-[11px] font-bold text-purple-300 w-10 text-right">{s.size}</span>
+                                      <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                        <div className="h-full rounded-full bg-purple-500" style={{ width: `${(s.count / max) * 100}%` }} />
+                                      </div>
+                                      <span className="text-[11px] text-slate-400 w-5 text-right">{s.count}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                          {/* Filter Selections by Size */}
+                          {dvr?.topFilteredDecantSizes?.length > 0 && (
+                            <div>
+                              <div className="text-[10px] text-slate-500 uppercase tracking-wider mb-2">By Filter Selections</div>
+                              <div className="space-y-1.5">
+                                {dvr.topFilteredDecantSizes.slice(0, 6).map((s, i) => {
+                                  const max = dvr.topFilteredDecantSizes[0]?.count || 1;
+                                  return (
+                                    <div key={i} className="flex items-center gap-2">
+                                      <span className="text-[11px] font-bold text-cyan-300 w-10 text-right">{s.size}</span>
+                                      <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                        <div className="h-full rounded-full bg-cyan-500" style={{ width: `${(s.count / max) * 100}%` }} />
+                                      </div>
+                                      <span className="text-[11px] text-slate-400 w-5 text-right">{s.count}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                  </div>
                 </div>
 
               </div>

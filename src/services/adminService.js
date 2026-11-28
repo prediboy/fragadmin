@@ -123,6 +123,7 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
   const topBottlesMap = new Map();
   const topDecantsMap = new Map();
   const decantSizesMap = new Map();
+  const filterDecantSizesMap = new Map();
   const dayVelocityMap = {};
   const liveClickStream = [];
 
@@ -422,6 +423,13 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
           filterFormatsMap.set(f, (filterFormatsMap.get(f) || 0) + 1);
         });
       }
+      if (Array.isArray(payload.decant_sizes)) {
+        payload.decant_sizes.forEach(sz => {
+          const cleanSz = sz.toLowerCase().trim();
+          trackFilter('Decant Size', cleanSz, `${cleanSz} Decant`, sId, createdAt, payload.results_count);
+          filterDecantSizesMap.set(cleanSz, (filterDecantSizesMap.get(cleanSz) || 0) + 1);
+        });
+      }
       if (payload.quick_tab && payload.quick_tab !== 'all') {
         const tabLabel = payload.quick_tab === 'decants' ? 'Decants Ready' : (payload.quick_tab === 'drops' ? 'Price Drops' : (payload.quick_tab === 'preferred' ? 'Most Preferred' : (payload.quick_tab === 'testers' ? 'Testers' : (payload.quick_tab === 'partials' ? 'Partials' : payload.quick_tab))));
         trackFilter('Quick Tab', payload.quick_tab, tabLabel, sId, createdAt, payload.results_count);
@@ -503,8 +511,10 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
             const k = p.brand ? `${p.brand} - ${p.name}` : p.name;
             topDecantsMap.set(k, (topDecantsMap.get(k) || 0) + 1);
           }
-          if (p.size) {
-            decantSizesMap.set(p.size, (decantSizesMap.get(p.size) || 0) + 1);
+          const detectedSize = p.size || (p.name && p.name.match(/\b(\d+\s*ml)\b/i)?.[1]);
+          if (detectedSize) {
+            const cleanSz = detectedSize.toLowerCase().replace(/\s+/g, '');
+            decantSizesMap.set(cleanSz, (decantSizesMap.get(cleanSz) || 0) + 1);
           }
         } else {
           totalBottleConverts++;
@@ -814,7 +824,13 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
       avgBottleAov: totalBottleConverts > 0 ? Math.round(totalBottleGmv / totalBottleConverts) : 0,
       avgDecantAov: totalDecantConverts > 0 ? Math.round(totalDecantGmv / totalDecantConverts) : 0,
       topBottles,
-      topDecants
+      topDecants,
+      topDecantSizes: Array.from(decantSizesMap.entries())
+        .map(([size, count]) => ({ size, count }))
+        .sort((a, b) => b.count - a.count),
+      topFilteredDecantSizes: Array.from(filterDecantSizesMap.entries())
+        .map(([size, count]) => ({ size, count }))
+        .sort((a, b) => b.count - a.count)
     },
     catalogFilters: {
       totalFilterEvents,
