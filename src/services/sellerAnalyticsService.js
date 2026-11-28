@@ -166,26 +166,35 @@ export async function getSellerDemandMetrics({
       sessionCardViews.get(sess).push(viewObj);
       cardViews.push(viewObj);
     } else if (title === 'EVENT:whatsapp_click') {
-      const format = (payload.format || r.umbrella_season || 'bottle').toLowerCase().trim();
-      const name = payload.name || payload.perfume_name || 'Unknown Fragrance';
-      const brand = payload.brand || '';
-      const price = payload.price || null;
-      const clickObj = {
-        name,
-        brand,
-        format,
-        price,
-        session: sess,
-        createdAt: r.created_at
-      };
+      const perfumes = Array.isArray(r.liked_perfumes) && r.liked_perfumes.length > 0
+        ? r.liked_perfumes
+        : [payload];
 
-      if (!sessionClicks.has(sess)) sessionClicks.set(sess, []);
-      sessionClicks.get(sess).push(clickObj);
+      for (const p of perfumes) {
+        const format = (p.format || r.umbrella_season || 'bottle').toLowerCase().trim();
+        const name = p.name || p.perfume_name || 'Unknown Fragrance';
+        const brand = p.brand || '';
+        const price = p.price || null;
+        const size = p.size || null;
+        const clickObj = {
+          name,
+          brand,
+          format,
+          size,
+          price,
+          seller: p.seller_name || '',
+          session: sess,
+          createdAt: r.created_at
+        };
 
-      if (format.includes('decant')) {
-        decantClicks.push(clickObj);
-      } else {
-        bottleClicks.push(clickObj);
+        if (!sessionClicks.has(sess)) sessionClicks.set(sess, []);
+        sessionClicks.get(sess).push(clickObj);
+
+        if (format.includes('decant')) {
+          decantClicks.push(clickObj);
+        } else {
+          bottleClicks.push(clickObj);
+        }
       }
     }
   }

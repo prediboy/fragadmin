@@ -476,7 +476,11 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
     // EVENT: WhatsApp Buy Conversion Click
     else if (title === 'EVENT:whatsapp_click') {
       totalWhatsAppClicks++;
-      sess.waClicks.push(payload);
+      const perfumes = Array.isArray(r.liked_perfumes) && r.liked_perfumes.length > 0
+        ? r.liked_perfumes
+        : [payload];
+
+      perfumes.forEach(p => sess.waClicks.push(p));
 
       // Attribution to acquisition channel
       const userCh = sessionSourceMap.get(sId) ||
@@ -486,73 +490,76 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
         channelMap[userCh].conversions++;
       }
 
-      const sellerName = payload.seller_name || 'Unattributed Seller';
-      const fmt = payload.format || (r.umbrella_season?.includes('decant') ? 'decant' : 'bottle');
-      const price = Number(payload.price || 0);
+      perfumes.forEach(p => {
+        const sellerName = p.seller_name || payload.seller_name || 'Unattributed Seller';
+        const fmt = p.format || (r.umbrella_season?.includes('decant') ? 'decant' : 'bottle');
+        const price = Number(p.price || 0);
 
-      if (fmt === 'decant') {
-        totalDecantConverts++;
-        addDayVelocity(createdAt, 'convert_decant', { sId, price });
-        if (price > 0) totalDecantGmv += price;
-        if (payload.name) {
-          const k = payload.brand ? `${payload.brand} - ${payload.name}` : payload.name;
-          topDecantsMap.set(k, (topDecantsMap.get(k) || 0) + 1);
+        if (fmt.includes('decant')) {
+          totalDecantConverts++;
+          addDayVelocity(createdAt, 'convert_decant', { sId, price });
+          if (price > 0) totalDecantGmv += price;
+          if (p.name) {
+            const k = p.brand ? `${p.brand} - ${p.name}` : p.name;
+            topDecantsMap.set(k, (topDecantsMap.get(k) || 0) + 1);
+          }
+          if (p.size) {
+            decantSizesMap.set(p.size, (decantSizesMap.get(p.size) || 0) + 1);
+          }
+        } else {
+          totalBottleConverts++;
+          addDayVelocity(createdAt, 'convert_bottle', { sId, price });
+          if (price > 0) totalBottleGmv += price;
+          if (p.name) {
+            const k = p.brand ? `${p.brand} - ${p.name}` : p.name;
+            topBottlesMap.set(k, (topBottlesMap.get(k) || 0) + 1);
+          }
         }
-        if (payload.size) {
-          decantSizesMap.set(payload.size, (decantSizesMap.get(payload.size) || 0) + 1);
-        }
-      } else {
-        totalBottleConverts++;
-        addDayVelocity(createdAt, 'convert_bottle', { sId, price });
-        if (price > 0) totalBottleGmv += price;
-        if (payload.name) {
-          const k = payload.brand ? `${payload.brand} - ${payload.name}` : payload.name;
-          topBottlesMap.set(k, (topBottlesMap.get(k) || 0) + 1);
-        }
-      }
 
-      if (price > 0) totalGrossPipeline += price;
+        if (price > 0) totalGrossPipeline += price;
 
-      // Seller aggregation
-      if (!sellerMap.has(sellerName)) {
-        sellerMap.set(sellerName, {
-          name: sellerName,
-          verified: true,
-          totalConverts: 0,
-          bottleConverts: 0,
-          decantConverts: 0,
-          inquiredGmv: 0,
-          prices: [],
-          perfumes: new Map(),
-          lastConvertAt: createdAt
+        // Seller aggregation
+        if (!sellerMap.has(sellerName)) {
+          sellerMap.set(sellerName, {
+            name: sellerName,
+            verified: true,
+            totalConverts: 0,
+            bottleConverts: 0,
+            decantConverts: 0,
+            inquiredGmv: 0,
+            prices: [],
+            perfumes: new Map(),
+            lastConvertAt: createdAt
+          });
+        }
+        const sEntry = sellerMap.get(sellerName);
+        sEntry.totalConverts++;
+        if (fmt.includes('decant')) sEntry.decantConverts++;
+        else sEntry.bottleConverts++;
+        if (price > 0) {
+          sEntry.inquiredGmv += price;
+          sEntry.prices.push(price);
+        }
+        if (p.name) {
+          sEntry.perfumes.set(p.name, (sEntry.perfumes.get(p.name) || 0) + 1);
+        }
+
+        if (new Date(createdAt) > new Date(sEntry.lastConvertAt)) {
+          sEntry.lastConvertAt = createdAt;
+        }
+
+        liveClickStream.push({
+          id: `wa_${createdAt}_${Math.random()}`,
+          timestamp: createdAt,
+          type: 'whatsapp_convert',
+          name: p.name || 'Fragrance Inquiry',
+          brand: p.brand || '',
+          format: fmt,
+          price: price > 0 ? price : null,
+          seller: sellerName,
+          sessionId: sId,
+          source: p.source || payload.source || (r.umbrella_season?.includes('source:') ? r.umbrella_season.split('source:')[1] : 'direct')
         });
-      }
-      const sEntry = sellerMap.get(sellerName);
-      sEntry.totalConverts++;
-      if (fmt === 'decant') sEntry.decantConverts++;
-      else sEntry.bottleConverts++;
-      if (price > 0) {
-        sEntry.inquiredGmv += price;
-        sEntry.prices.push(price);
-      }
-      if (payload.name) {
-        sEntry.perfumes.set(payload.name, (sEntry.perfumes.get(payload.name) || 0) + 1);
-      }
-      if (new Date(createdAt) > new Date(sEntry.lastConvertAt)) {
-        sEntry.lastConvertAt = createdAt;
-      }
-
-      liveClickStream.push({
-        id: `wa_${createdAt}_${Math.random()}`,
-        timestamp: createdAt,
-        type: 'whatsapp_convert',
-        name: payload.name || 'Fragrance Inquiry',
-        brand: payload.brand || '',
-        format: fmt,
-        price: price > 0 ? price : null,
-        seller: sellerName,
-        sessionId: sId,
-        source: payload.source || (r.umbrella_season?.includes('source:') ? r.umbrella_season.split('source:')[1] : 'direct')
       });
     }
   }
