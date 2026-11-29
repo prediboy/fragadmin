@@ -124,11 +124,83 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
   const topDecantsMap = new Map();
   const decantSizesMap = new Map();
   const filterDecantSizesMap = new Map();
+  const decantBundlesMap = new Map();
+  const decantPairsMap = new Map();
   const dayVelocityMap = {};
   const liveClickStream = [];
 
   let totalCardClicks = 0;
   let totalWhatsAppClicks = 0;
+  let totalTrayBuilds = 0;
+  let totalBundleOrders = 0;
+  let totalBundleItems = 0;
+  let totalBundleGmv = 0;
+
+  // Shared helper to record multi-decant combos & 2-scent pairs from both tray builds and WhatsApp orders
+  const recordDecantCombo = (perfumes, { isOrder, createdAt }) => {
+    const bundleNames = perfumes
+      .map(p => (p.brand ? `${p.brand} - ${p.name}` : p.name || '').trim())
+      .filter(Boolean);
+    if (bundleNames.length < 2) return;
+
+    const rowGmv = perfumes.reduce((sum, p) => sum + (Number(p.price) || 0), 0);
+    if (isOrder) {
+      totalBundleOrders++;
+      totalBundleItems += bundleNames.length;
+      totalBundleGmv += rowGmv;
+    } else {
+      totalTrayBuilds++;
+    }
+
+    const sortedNames = [...bundleNames].sort((a, b) => a.localeCompare(b));
+    const comboKey = sortedNames.join(' + ');
+    if (!decantBundlesMap.has(comboKey)) {
+      decantBundlesMap.set(comboKey, {
+        key: comboKey,
+        items: sortedNames,
+        count: 0,
+        buildCount: 0,
+        orderCount: 0,
+        totalGmv: 0,
+        sellers: new Set(),
+        lastOrderedAt: createdAt
+      });
+    }
+    const bEntry = decantBundlesMap.get(comboKey);
+    bEntry.count++;
+    if (isOrder) {
+      bEntry.orderCount++;
+      bEntry.totalGmv += rowGmv;
+    } else {
+      bEntry.buildCount++;
+    }
+    perfumes.forEach(p => {
+      if (p.seller_name) bEntry.sellers.add(p.seller_name);
+    });
+    if (new Date(createdAt) > new Date(bEntry.lastOrderedAt)) {
+      bEntry.lastOrderedAt = createdAt;
+    }
+
+    const uniqueSorted = Array.from(new Set(sortedNames));
+    for (let i = 0; i < uniqueSorted.length; i++) {
+      for (let j = i + 1; j < uniqueSorted.length; j++) {
+        const pairKey = `${uniqueSorted[i]} + ${uniqueSorted[j]}`;
+        if (!decantPairsMap.has(pairKey)) {
+          decantPairsMap.set(pairKey, {
+            pair: [uniqueSorted[i], uniqueSorted[j]],
+            key: pairKey,
+            count: 0,
+            buildCount: 0,
+            orderCount: 0
+          });
+        }
+        const pEntry = decantPairsMap.get(pairKey);
+        pEntry.count++;
+        if (isOrder) pEntry.orderCount++;
+        else pEntry.buildCount++;
+      }
+    }
+  };
   let totalSearches = 0;
   let totalAiProfiles = 0;
   let totalZeroResults = 0;
@@ -482,6 +554,12 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
       });
     }
     // EVENT: WhatsApp Buy Conversion Click
+    else if (title === 'EVENT:decant_tray_build') {
+      const perfumes = Array.isArray(r.liked_perfumes) ? r.liked_perfumes : [];
+      if (perfumes.length >= 2) {
+        recordDecantCombo(perfumes, { isOrder: false, createdAt });
+      }
+    }
     else if (title === 'EVENT:whatsapp_click') {
       totalWhatsAppClicks++;
       const perfumes = Array.isArray(r.liked_perfumes) && r.liked_perfumes.length > 0
@@ -496,6 +574,23 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
          (payload.source?.includes('google') || r.umbrella_season?.includes('google')) ? 'google' : 'direct');
       if (channelMap[userCh]) {
         channelMap[userCh].conversions++;
+      }
+
+      // Track multi-item decant bundles & co-occurring decant pairs
+      const isDecantBundle = perfumes.length >= 2 && (
+        r.umbrella_season?.includes('decant') ||
+        perfumes.some(p => (p.format || '').includes('decant'))
+      );
+      if (isDecantBundle) {
+        recordDecantCombo(perfumes, { isOrder: true, createdAt });
+      } else if (perfumes.length === 1 && /bundle\s*\((\d+)\s*decants?\)/i.test(perfumes[0]?.name || '')) {
+        // Legacy un-itemized bundle logs (before itemized tray telemetry)
+        const match = perfumes[0].name.match(/bundle\s*\((\d+)\s*decants?\)/i);
+        const count = Number(match?.[1] || 2);
+        const rowGmv = Number(perfumes[0].price || 0);
+        totalBundleOrders++;
+        totalBundleItems += count;
+        totalBundleGmv += rowGmv;
       }
 
       perfumes.forEach(p => {
@@ -830,7 +925,31 @@ export function computeClickAnalytics(rawRows, { preset = '7d', customStart = nu
         .sort((a, b) => b.count - a.count),
       topFilteredDecantSizes: Array.from(filterDecantSizesMap.entries())
         .map(([size, count]) => ({ size, count }))
-        .sort((a, b) => b.count - a.count)
+        .sort((a, b) => b.count - a.count),
+      bundleStats: {
+        totalTrayBuilds,
+        totalBundleOrders,
+        avgBundleSize: totalBundleOrders > 0 ? Number((totalBundleItems / totalBundleOrders).toFixed(1)) : 0,
+        bundleGmv: totalBundleGmv,
+        avgBundleAov: totalBundleOrders > 0 ? Math.round(totalBundleGmv / totalBundleOrders) : 0,
+        topBundles: Array.from(decantBundlesMap.values())
+          .map(b => ({
+            key: b.key,
+            items: b.items,
+            itemCount: b.items.length,
+            count: b.count,
+            buildCount: b.buildCount,
+            orderCount: b.orderCount,
+            avgPrice: b.orderCount > 0 ? Math.round(b.totalGmv / b.orderCount) : 0,
+            sellers: Array.from(b.sellers),
+            lastOrderedAt: b.lastOrderedAt
+          }))
+          .sort((a, b) => b.count - a.count || b.itemCount - a.itemCount)
+          .slice(0, 15),
+        topDecantPairs: Array.from(decantPairsMap.values())
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 10)
+      }
     },
     catalogFilters: {
       totalFilterEvents,

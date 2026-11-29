@@ -2700,6 +2700,114 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                   </div>
                 </div>
 
+                {/* Popular Decant Bundles & Pairings */}
+                <div className="rounded-xl border border-purple-500/20 bg-slate-950/60 p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+                    <div>
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        Popular Decant Bundles & Pairings ({analytics.timeframe.label})
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Multi-decant tray orders (2+ scents) and most frequently co-ordered decant pairs
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-slate-400">Tray Builds: </span>
+                        <span className="font-bold text-cyan-400">{dvr?.bundleStats?.totalTrayBuilds || 0}</span>
+                      </div>
+                      <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-slate-400">WA Orders: </span>
+                        <span className="font-bold text-purple-400">{dvr?.bundleStats?.totalBundleOrders || 0}</span>
+                      </div>
+                      <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-slate-400">Avg Size: </span>
+                        <span className="font-bold text-white">{dvr?.bundleStats?.avgBundleSize || 0} decants</span>
+                      </div>
+                      <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-slate-400">Bundle GMV: </span>
+                        <span className="font-bold text-emerald-400">₹{(dvr?.bundleStats?.bundleGmv || 0).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {(!dvr?.bundleStats?.topBundles?.length && !dvr?.bundleStats?.topDecantPairs?.length) ? (
+                    <div className="py-6 text-center text-xs text-slate-500">
+                      No multi-decant bundle orders recorded in this timeframe yet.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      {/* Left: Top Exact Bundles */}
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2.5">
+                          Top Bundle Combos
+                        </div>
+                        <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+                          {(dvr?.bundleStats?.topBundles || []).map((b, idx) => (
+                            <div key={idx} className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800/80 flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1 space-y-1.5">
+                                <div className="flex flex-wrap gap-1">
+                                  {b.items.map((item, i) => (
+                                    <span key={i} className="text-[11px] px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-200 border border-purple-500/20">
+                                      {item}
+                                    </span>
+                                  ))}
+                                </div>
+                                {b.sellers?.length > 0 && (
+                                  <div className="text-[10px] text-slate-500">
+                                    Seller{b.sellers.length > 1 ? 's' : ''}: {b.sellers.join(', ')}
+                                    {b.avgPrice > 0 ? ` • Avg ₹${b.avgPrice.toLocaleString()}` : ''}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="shrink-0 text-right space-y-0.5">
+                                <span className="text-xs font-bold text-purple-400 block">{b.count}x</span>
+                                {(b.buildCount > 0 || b.orderCount > 0) && (
+                                  <span className="text-[10px] text-slate-500 block">
+                                    {b.buildCount > 0 ? `${b.buildCount} built` : ''}{b.buildCount > 0 && b.orderCount > 0 ? ' • ' : ''}{b.orderCount > 0 ? `${b.orderCount} WA` : ''}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Right: Most Frequently Paired Decants */}
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2.5">
+                          Frequently Paired Together
+                        </div>
+                        <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+                          {(dvr?.bundleStats?.topDecantPairs || []).map((pair, idx) => {
+                            const max = dvr.bundleStats.topDecantPairs[0]?.count || 1;
+                            return (
+                              <div key={idx} className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800/80 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="font-semibold text-slate-200 truncate">
+                                    {pair.pair[0]} <span className="text-purple-400">+</span> {pair.pair[1]}
+                                  </span>
+                                  <span className="font-bold text-purple-400 shrink-0">
+                                    {pair.count}x
+                                    {(pair.buildCount > 0 || pair.orderCount > 0) && (
+                                      <span className="text-[10px] font-normal text-slate-500 ml-1">
+                                        ({pair.buildCount}B/{pair.orderCount}W)
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                                <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                  <div className="h-full rounded-full bg-purple-500" style={{ width: `${(pair.count / max) * 100}%` }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
               </div>
             )}
 
