@@ -94,14 +94,20 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
   const sellerConversions = (rpc?.seller_conversions || []).map((x) => {
     const leads = x.clicks || 0;
     const gmv = Number(x.pipeline_value || 0);
+    const share = totalWhatsAppClicks > 0 ? Number(((leads / totalWhatsAppClicks) * 100).toFixed(1)) : 0;
     return {
+      name: x.seller,
       sellerName: x.seller,
       seller: x.seller,
+      totalConverts: leads,
       totalLeads: leads,
       clicks: leads,
       uniqueShoppers: x.unique_shoppers || 0,
-      leadShare: totalWhatsAppClicks > 0 ? Number(((leads / totalWhatsAppClicks) * 100).toFixed(1)) : 0,
-      conversionShare: totalWhatsAppClicks > 0 ? ((leads / totalWhatsAppClicks) * 100).toFixed(1) : '0',
+      platformShare: share,
+      leadShare: share,
+      conversionShare: String(share),
+      bottleConverts: x.bottle_clicks || 0,
+      decantConverts: x.decant_clicks || 0,
       bottleLeads: x.bottle_clicks || 0,
       decantLeads: x.decant_clicks || 0,
       bottleClicks: x.bottle_clicks || 0,
@@ -208,6 +214,7 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
     traffic: {
       totalVisits: totalEvents,
       uniqueVisitors: uniqueSessions,
+      channels: topSources,
       sources: topSources,
     },
     topBottles: topPerfumes,
