@@ -66,6 +66,89 @@ export async function fetchAllTelemetryLogs(forceRefresh = false, { since = null
   }
 }
 
+export function buildAnalyticsFromRpc(stats, summary, preset = '7d') {
+  const s = summary || {};
+  const st = stats || {};
+  const totalEvents = s.total_events ?? st.total_events ?? 0;
+  const uniqueSessions = s.unique_sessions ?? st.unique_sessions ?? 0;
+  const topSellers = Array.isArray(s.top_sellers) ? s.top_sellers : [];
+  const topSearches = Array.isArray(s.top_searches) ? s.top_searches : [];
+  const topPerfumes = Array.isArray(s.top_perfumes) ? s.top_perfumes : [];
+  const topSources = Array.isArray(s.top_sources) ? s.top_sources : [];
+
+  const totalClicks = topSellers.reduce((acc, x) => acc + (x.clicks || 0), 0);
+  const totalSearches = topSearches.reduce((acc, x) => acc + (x.count || 0), 0);
+  const totalZeroResults = topSearches.reduce((acc, x) => acc + (x.zero_results || 0), 0);
+
+  const labelMap = {
+    today: 'Today',
+    yesterday: 'Yesterday',
+    '7d': 'Last 7 Days',
+    '14d': 'Last 14 Days',
+    '30d': 'Last 30 Days',
+    all: 'All Time',
+  };
+
+  return {
+    timeframe: { label: labelMap[preset] || preset },
+    totalEvents,
+    uniqueSessions,
+    kpis: {
+      totalClicks,
+      totalSearches,
+      totalCardClicks: topPerfumes.reduce((acc, x) => acc + (x.clicks || 0), 0),
+      whatsappConverts: totalClicks,
+      conversionRate: uniqueSessions > 0 ? ((totalClicks / uniqueSessions) * 100).toFixed(1) : '0',
+      bottleCount: 0,
+      decantCount: 0,
+      bottlePct: 0,
+      decantPct: 0,
+      avgQueriesPerEngagedSession: uniqueSessions > 0 ? (totalSearches / uniqueSessions).toFixed(1) : '0',
+      engagedSessions: uniqueSessions,
+      inquiredPipeline: 0,
+      aov: 0,
+      topConvertingSeller: topSellers[0]?.seller || 'N/A',
+      topConvertingLeads: topSellers[0]?.clicks || 0,
+      topConvertingPct: totalClicks > 0 && topSellers[0] ? ((topSellers[0].clicks / totalClicks) * 100).toFixed(1) : '0',
+    },
+    sellerConversions: topSellers.map((x) => ({
+      seller: x.seller,
+      clicks: x.clicks,
+      uniqueShoppers: x.unique_shoppers || 0,
+      conversionShare: totalClicks > 0 ? ((x.clicks / totalClicks) * 100).toFixed(1) : '0',
+      bottleClicks: 0,
+      decantClicks: 0,
+      pipelineValue: 0,
+      topPerfumes: [],
+    })),
+    ai: {
+      totalQueries: totalSearches,
+      totalZeroResults,
+      zeroResultRate: totalSearches > 0 ? ((totalZeroResults / totalSearches) * 100).toFixed(1) : '0',
+      avgQueriesPerEngagedSession: uniqueSessions > 0 ? (totalSearches / uniqueSessions).toFixed(1) : '0',
+      topSearches: topSearches.map((x) => ({
+        query: x.query,
+        count: x.count,
+        zeroResults: x.zero_results || 0,
+      })),
+      queryDepthDistribution: [],
+    },
+    traffic: {
+      totalVisits: totalEvents,
+      uniqueVisitors: uniqueSessions,
+      sources: topSources.map((x) => ({
+        source: x.source,
+        sessions: x.sessions,
+        events: x.events,
+        pct: uniqueSessions > 0 ? ((x.sessions / uniqueSessions) * 100).toFixed(1) : '0',
+      })),
+    },
+    topBottles: topPerfumes.map((x) => ({ name: x.perfume, clicks: x.clicks })),
+    topDecants: [],
+    filterAdoption: { rate: 0, count: 0, topBrands: [], topSellers: [], topFormats: [], topTabs: [], topDnas: [], topVibes: [] },
+  };
+}
+
 export async function fetchSellerAnalyticsSummary(sinceIso = null) {
   if (!supabase) return null;
   const { data, error } = await supabase.rpc('get_seller_analytics_summary', { since_ts: sinceIso });
