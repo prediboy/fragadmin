@@ -155,18 +155,31 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
   const [referrerSortOrder, setReferrerSortOrder] = useState('desc');
   const [trafficFilterChannel, setTrafficFilterChannel] = useState('all');
 
-  // Initial Load
-  const loadLogs = async (force = false) => {
-    if (force) setRefreshing(true);
+  // Compute required `since` ISO boundary for current date filter (7d by default -> fast initial load!)
+  const getRequiredSince = (preset, cStart) => {
+    if (preset === 'all') return null;
+    const { start } = getDateBoundaries(preset, cStart, null);
+    return start ? start.toISOString() : null;
+  };
+
+  // Track the earliest timestamp currently loaded in memory so narrowing (e.g. 7d -> today) is instant
+  const [loadedSinceMs, setLoadedSinceMs] = useState(undefined); // undefined = not loaded yet, null = all-time loaded
+
+  const loadLogs = async (force = false, presetOverride = datePreset, customStartOverride = customStart) => {
+    if (force || rawLogs.length > 0) setRefreshing(true);
     else setLoading(true);
+
+    const sinceIso = getRequiredSince(presetOverride, customStartOverride);
+    const reqMs = sinceIso ? new Date(sinceIso).getTime() : null;
 
     try {
       const [logs, chatLogs] = await Promise.all([
-        fetchAllTelemetryLogs(force),
-        fetchKhushbooChatLogs(force)
+        fetchAllTelemetryLogs(force, { since: sinceIso }),
+        fetchKhushbooChatLogs(force, { since: sinceIso })
       ]);
       setRawLogs(logs);
       setRawChatLogs(chatLogs);
+      setLoadedSinceMs(reqMs);
       setLoading(false);
       setRefreshing(false);
     } catch (err) {
@@ -177,8 +190,17 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
   };
 
   useEffect(() => {
-    loadLogs(false);
-  }, []);
+    const sinceIso = getRequiredSince(datePreset, customStart);
+    const reqMs = sinceIso ? new Date(sinceIso).getTime() : null;
+    // Fetch on initial mount, or whenever user picks a wider range than currently loaded
+    const needsFetch =
+      loadedSinceMs === undefined ||
+      (loadedSinceMs !== null && (reqMs === null || reqMs < loadedSinceMs));
+
+    if (needsFetch) {
+      loadLogs(false, datePreset, customStart);
+    }
+  }, [datePreset, customStart]);
 
   // Compute analytics dynamically based on selected date range in memory (<3ms)
   const analytics = useMemo(() => {
@@ -778,7 +800,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
             }`}
           >
             <Bot className="w-4 h-4" />
-            AI Search & Session Journeys
+            Session Journeys
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
               activeTab === 'ai_interaction' ? 'bg-purple-700 text-white' : 'bg-slate-800 text-slate-300'
             }`}>

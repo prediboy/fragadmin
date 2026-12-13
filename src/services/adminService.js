@@ -55,7 +55,7 @@ export async function fetchAllTelemetryLogs(forceRefresh = false, { since = null
       allRows = allRows.concat(data);
       if (data.length < 1000) break;
       page++;
-      if (page > 2) break; // safety threshold (capped to 3k recent rows; use fetchWardrobeDashboardStats for all-time GROUP BY)
+      if (page > 20) break; // safety threshold
     }
 
     cachedLogsByScope.set(scopeKey, { data: allRows, ts: Date.now() });
