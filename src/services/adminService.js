@@ -12,17 +12,25 @@
 
 import { supabase } from '../lib/supabaseClient.js';
 
-let cachedAllLogs = null;
-let lastLogsFetch = 0;
+let cachedLogsByScope = new Map();
 const LOGS_CACHE_TTL = 60000; // 60s cache
 
 /**
- * Fetch all raw telemetry rows (paginated to bypass Supabase 1,000-row limit)
+ * Fetch telemetry rows, scoped by optional `since` ISO timestamp (defaults to 7 days if provided)
+ * Paginates to bypass Supabase 1,000-row limit.
  */
-export async function fetchAllTelemetryLogs(forceRefresh = false) {
+export async function fetchAllTelemetryLogs(forceRefresh = false, { since = null } = {}) {
+  const scopeKey = since ? `since:${since.slice(0, 13)}` : 'all';
   const now = Date.now();
-  if (!forceRefresh && cachedAllLogs && (now - lastLogsFetch) < LOGS_CACHE_TTL) {
-    return cachedAllLogs;
+  const cached = cachedLogsByScope.get(scopeKey);
+  if (!forceRefresh && cached && (now - cached.ts) < LOGS_CACHE_TTL) {
+    return cached.data;
+  }
+
+  // If 'all' is already freshly cached, return it instead of re-fetching a narrower window
+  const allCached = cachedLogsByScope.get('all');
+  if (!forceRefresh && since && allCached && (now - allCached.ts) < LOGS_CACHE_TTL) {
+    return allCached.data;
   }
 
   try {
@@ -31,26 +39,41 @@ export async function fetchAllTelemetryLogs(forceRefresh = false) {
     let allRows = [];
     let page = 0;
     while (true) {
-      const { data, error } = await supabase
+      let query = supabase
         .from('wardrobe_logs')
         .select('created_at, session_id, umbrella_title, umbrella_season, liked_perfumes')
-        .range(page * 1000, (page + 1) * 1000 - 1)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .range(page * 1000, (page + 1) * 1000 - 1);
+
+      if (since) {
+        query = query.gte('created_at', since);
+      }
+
+      const { data, error } = await query;
 
       if (error || !data || data.length === 0) break;
       allRows = allRows.concat(data);
       if (data.length < 1000) break;
       page++;
-      if (page > 20) break; // safety threshold
+      if (page > 2) break; // safety threshold (capped to 3k recent rows; use fetchWardrobeDashboardStats for all-time GROUP BY)
     }
 
-    cachedAllLogs = allRows;
-    lastLogsFetch = Date.now();
+    cachedLogsByScope.set(scopeKey, { data: allRows, ts: Date.now() });
     return allRows;
   } catch (err) {
     console.error('[FragAdmin] fetchAllTelemetryLogs error:', err);
-    return cachedAllLogs || [];
+    return cached?.data || [];
   }
+}
+
+export async function fetchWardrobeDashboardStats(sinceIso = null) {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('get_wardrobe_dashboard_stats', { since_ts: sinceIso });
+  if (error) {
+    console.error('[FragAdmin] fetchWardrobeDashboardStats error:', error);
+    return null;
+  }
+  return data;
 }
 
 /**
@@ -1002,32 +1025,50 @@ let lastChatLogsFetch = 0;
 /**
  * Fetch raw Ask Khushboo chat messages from Supabase
  */
-export async function fetchKhushbooChatLogs(forceRefresh = false) {
+let cachedChatByScope = new Map();
+
+/**
+ * Fetch Khushboo AI chat history from `ai_chat_messages` table, optionally scoped by `since`
+ */
+export async function fetchKhushbooChatLogs(forceRefresh = false, { since = null } = {}) {
+  const scopeKey = since ? `since:${since.slice(0, 13)}` : 'all';
   const now = Date.now();
-  if (!forceRefresh && cachedChatLogs && (now - lastChatLogsFetch) < LOGS_CACHE_TTL) {
-    return cachedChatLogs;
+  const cached = cachedChatByScope.get(scopeKey);
+  if (!forceRefresh && cached && (now - cached.ts) < LOGS_CACHE_TTL) {
+    return cached.data;
+  }
+
+  const allCached = cachedChatByScope.get('all');
+  if (!forceRefresh && since && allCached && (now - allCached.ts) < LOGS_CACHE_TTL) {
+    return allCached.data;
   }
 
   try {
     if (!supabase) throw new Error("Supabase client is not configured");
 
-    const { data, error } = await supabase
+    let query = supabase
       .from('ai_chat_messages')
-      .select('*')
+      .select('id, session_id, role, taste_summary, intent, created_at')
       .order('created_at', { ascending: false })
-      .limit(2000);
+      .limit(50);
+
+    if (since) {
+      query = query.gte('created_at', since);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       console.error('[FragAdmin] fetchKhushbooChatLogs error:', error);
-      return cachedChatLogs || [];
+      return cached?.data || [];
     }
 
-    cachedChatLogs = data || [];
-    lastChatLogsFetch = Date.now();
-    return cachedChatLogs;
+    const rows = data || [];
+    cachedChatByScope.set(scopeKey, { data: rows, ts: Date.now() });
+    return rows;
   } catch (err) {
     console.error('[FragAdmin] fetchKhushbooChatLogs exception:', err);
-    return cachedChatLogs || [];
+    return cached?.data || [];
   }
 }
 
