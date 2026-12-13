@@ -1565,7 +1565,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                         <span>Demand by Olfactory Archetype:</span>
                       </div>
                       <div className="space-y-1.5">
-                        {(analytics?.khushboo?.categoryDistribution || []).slice(0, 6).map((cat, idx) => (
+                        {(analytics?.khushboo?.categoryDistribution || []).slice(0, 5).map((cat, idx) => (
                           <div
                             key={idx}
                             onClick={() => setKhushbooSearch(cat.category)}
@@ -1591,7 +1591,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {(analytics?.khushboo?.topDNAs || []).length > 0 ? (
-                          analytics.khushboo.topDNAs.map((dna, idx) => (
+                          analytics.khushboo.topDNAs.slice(0, 5).map((dna, idx) => (
                             <button
                               key={idx}
                               onClick={() => setKhushbooSearch(dna.dna)}
@@ -1621,7 +1621,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {(analytics?.khushboo?.topNotes || []).length > 0 ? (
-                          analytics.khushboo.topNotes.map((note, idx) => (
+                          analytics.khushboo.topNotes.slice(0, 5).map((note, idx) => (
                             <button
                               key={idx}
                               onClick={() => setKhushbooSearch(note.note)}
