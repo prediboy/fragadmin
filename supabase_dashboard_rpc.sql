@@ -210,7 +210,9 @@ AS $$
     SELECT
       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
       COUNT(*)::int AS events,
-      COUNT(DISTINCT session_id)::int AS sessions
+      COUNT(DISTINCT session_id)::int AS sessions,
+      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click'))::int AS leads,
+      COALESCE(SUM(CASE WHEN umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click') AND (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS gmv
     FROM events
     GROUP BY 1
     ORDER BY day DESC
