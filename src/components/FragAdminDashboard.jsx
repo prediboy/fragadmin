@@ -197,9 +197,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
     const sinceIso = getRequiredSince(datePreset, customStart);
     const reqMs = sinceIso ? new Date(sinceIso).getTime() : null;
     // Fetch on initial mount, or whenever user picks a wider range than currently loaded
-    const needsFetch =
-      loadedSinceMs === undefined ||
-      (loadedSinceMs !== null && (reqMs === null || reqMs < loadedSinceMs));
+    const needsFetch = true;
 
     if (needsFetch) {
       loadLogs(false, datePreset, customStart);
