@@ -9,7 +9,8 @@ import {
   Globe, Smartphone, Laptop, Share2
 } from 'lucide-react';
 import {
-  fetchAllTelemetryLogs,
+  fetchWardrobeDashboardStats,
+  fetchSellerAnalyticsSummary,
   computeClickAnalytics,
   fetchKhushbooChatLogs,
   computeKhushbooAnalytics,
@@ -173,11 +174,12 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
     const reqMs = sinceIso ? new Date(sinceIso).getTime() : null;
 
     try {
-      const [logs, chatLogs] = await Promise.all([
-        fetchAllTelemetryLogs(force, { since: sinceIso }),
+      const [stats, summary, chatLogs] = await Promise.all([
+        fetchWardrobeDashboardStats(sinceIso),
+        fetchSellerAnalyticsSummary(sinceIso),
         fetchKhushbooChatLogs(force, { since: sinceIso })
       ]);
-      setRawLogs(logs);
+      setRawLogs([]);
       setRawChatLogs(chatLogs);
       setLoadedSinceMs(reqMs);
       setLoading(false);
