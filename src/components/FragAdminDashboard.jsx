@@ -2269,7 +2269,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
 
                   <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
                     <div className="flex items-center justify-between text-xs font-bold text-purple-400 uppercase tracking-wider mb-2">
-                      <span>Total AI Queries</span>
+                      <span>Total Search Queries</span>
                       <Search className="w-4 h-4 text-purple-400" />
                     </div>
                     <div className="text-3xl font-black text-white">{(ai?.totalQueries || 0).toLocaleString()}</div>
@@ -2306,10 +2306,10 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                 <div className="bg-slate-900/80 rounded-xl border border-slate-800 p-5">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2 mb-1">
                     <BarChart2 className="w-4 h-4 text-indigo-400" />
-                    AI Query Depth Distribution (Number of Queries Per Session)
+                    Search Query Depth Distribution (Queries Per Session)
                   </h3>
                   <p className="text-xs text-slate-400 mb-4">
-                    How deeply shoppers query the AI search & recommendation engine during their sessions
+                    How deeply shoppers use search & discovery during their sessions
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -2416,7 +2416,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                     <div>
                       <h3 className="text-sm font-bold text-white flex items-center gap-2">
                         <Search className="w-4 h-4 text-indigo-400" />
-                        Top AI Search Queries for {analytics.timeframe.label}
+                        Top Search Queries for {analytics.timeframe.label}
                       </h3>
                       <p className="text-xs text-slate-400 mt-0.5">
                         Click column headers to sort by search volume, unique sessions, or zero-result misses
