@@ -66,6 +66,108 @@ export async function fetchAllTelemetryLogs(forceRefresh = false, { since = null
   }
 }
 
+export async function fetchFragAdminAnalytics(sinceIso = null) {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('get_fragadmin_analytics', { since_ts: sinceIso });
+  if (error) {
+    console.error('[FragAdmin] fetchFragAdminAnalytics error:', error);
+    return null;
+  }
+  return data;
+}
+
+export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
+  const t = rpc?.totals || {};
+  const totalEvents = t.total_events || 0;
+  const uniqueSessions = t.unique_sessions || 0;
+  const totalSearches = t.total_searches || 0;
+  const totalZeroResults = t.zero_results || 0;
+  const totalCardClicks = t.total_card_clicks || 0;
+  const totalWhatsAppClicks = t.total_whatsapp_clicks || 0;
+  const bottleCount = t.bottle_clicks || 0;
+  const decantCount = t.decant_clicks || 0;
+  const inquiredPipeline = Number(t.inquired_pipeline || 0);
+
+  const sellerConversions = (rpc?.seller_conversions || []).map((x) => ({
+    seller: x.seller,
+    clicks: x.clicks,
+    uniqueShoppers: x.unique_shoppers || 0,
+    conversionShare: totalWhatsAppClicks > 0 ? ((x.clicks / totalWhatsAppClicks) * 100).toFixed(1) : '0',
+    bottleClicks: x.bottle_clicks || 0,
+    decantClicks: x.decant_clicks || 0,
+    pipelineValue: Number(x.pipeline_value || 0),
+    topPerfumes: [],
+  }));
+
+  const topSearches = (rpc?.top_searches || []).map((x) => ({
+    query: x.query,
+    count: x.count,
+    zeroResults: x.zero_results || 0,
+  }));
+
+  const topPerfumes = (rpc?.top_perfumes || []).map((x) => ({
+    name: x.perfume,
+    clicks: x.clicks,
+  }));
+
+  const topSources = (rpc?.top_sources || []).map((x) => ({
+    source: x.source,
+    sessions: x.sessions,
+    events: x.events,
+    pct: uniqueSessions > 0 ? ((x.sessions / uniqueSessions) * 100).toFixed(1) : '0',
+  }));
+
+  const labelMap = {
+    today: 'Today',
+    yesterday: 'Yesterday',
+    '7d': 'Last 7 Days',
+    '14d': 'Last 14 Days',
+    '30d': 'Last 30 Days',
+    all: 'All Time',
+  };
+
+  return {
+    timeframe: { label: labelMap[preset] || preset },
+    totalEvents,
+    uniqueSessions,
+    kpis: {
+      totalClicks: totalSearches + totalCardClicks + totalWhatsAppClicks,
+      totalSearches,
+      totalCardClicks,
+      whatsappConverts: totalWhatsAppClicks,
+      conversionRate: uniqueSessions > 0 ? ((totalWhatsAppClicks / uniqueSessions) * 100).toFixed(1) : '0',
+      bottleCount,
+      decantCount,
+      bottlePct: totalWhatsAppClicks > 0 ? Math.round((bottleCount / totalWhatsAppClicks) * 100) : 0,
+      decantPct: totalWhatsAppClicks > 0 ? Math.round((decantCount / totalWhatsAppClicks) * 100) : 0,
+      avgQueriesPerEngagedSession: uniqueSessions > 0 ? (totalSearches / uniqueSessions).toFixed(1) : '0',
+      engagedSessions: uniqueSessions,
+      inquiredPipeline,
+      aov: totalWhatsAppClicks > 0 ? Math.round(inquiredPipeline / totalWhatsAppClicks) : 0,
+      topConvertingSeller: sellerConversions[0]?.seller || 'N/A',
+      topConvertingLeads: sellerConversions[0]?.clicks || 0,
+      topConvertingPct: sellerConversions[0]?.conversionShare || '0',
+    },
+    sellerConversions,
+    ai: {
+      totalQueries: totalSearches,
+      totalZeroResults,
+      zeroResultRate: totalSearches > 0 ? ((totalZeroResults / totalSearches) * 100).toFixed(1) : '0',
+      avgQueriesPerEngagedSession: uniqueSessions > 0 ? (totalSearches / uniqueSessions).toFixed(1) : '0',
+      topSearches,
+      queryDepthDistribution: [],
+    },
+    traffic: {
+      totalVisits: totalEvents,
+      uniqueVisitors: uniqueSessions,
+      sources: topSources,
+    },
+    topBottles: topPerfumes,
+    topDecants: [],
+    filterAdoption: { rate: 0, count: 0, topBrands: [], topSellers: [], topFormats: [], topTabs: [], topDnas: [], topVibes: [] },
+  };
+}
+
 export function buildAnalyticsFromRpc(stats, summary, preset = '7d') {
   const s = summary || {};
   const st = stats || {};
