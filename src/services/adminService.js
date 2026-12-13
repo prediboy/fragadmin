@@ -148,6 +148,7 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
     label: d.day,
     visits: d.sessions || 0,
     events: d.events || 0,
+    converts: d.leads || 0,
     leads: d.leads || 0,
     gmv: Number(d.gmv || 0),
   }));
