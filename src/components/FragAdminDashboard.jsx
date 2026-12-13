@@ -9,9 +9,7 @@ import {
   Globe, Smartphone, Laptop, Share2
 } from 'lucide-react';
 import {
-  fetchWardrobeDashboardStats,
-  fetchSellerAnalyticsSummary,
-  buildAnalyticsFromRpc,
+  fetchAllTelemetryLogs,
   computeClickAnalytics,
   fetchKhushbooChatLogs,
   computeKhushbooAnalytics,
@@ -176,13 +174,11 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
     const reqMs = sinceIso ? new Date(sinceIso).getTime() : null;
 
     try {
-      const [stats, summary, chatLogs] = await Promise.all([
-        fetchWardrobeDashboardStats(sinceIso),
-        fetchSellerAnalyticsSummary(sinceIso),
+      const [logs, chatLogs] = await Promise.all([
+        fetchAllTelemetryLogs(force, { since: sinceIso }),
         fetchKhushbooChatLogs(force, { since: sinceIso })
       ]);
-      setRawLogs([]);
-      setRpcData({ stats, summary });
+      setRawLogs(logs);
       setRawChatLogs(chatLogs);
       setLoadedSinceMs(reqMs);
       setLoading(false);
@@ -209,23 +205,19 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
 
   // Compute analytics dynamically based on selected date range in memory (<3ms)
   const analytics = useMemo(() => {
-    const khushbooData = computeKhushbooAnalytics(rawChatLogs, {
-      preset: datePreset,
-      customStart: datePreset === 'custom' ? customStart : null,
-      customEnd: datePreset === 'custom' ? customEnd : null
-    });
-    if ((!rawLogs || rawLogs.length === 0) && rpcData) {
-      const clickData = buildAnalyticsFromRpc(rpcData.stats, rpcData.summary, datePreset);
-      return { ...clickData, khushboo: khushbooData };
-    }
     if (!rawLogs || rawLogs.length === 0) return null;
     const clickData = computeClickAnalytics(rawLogs, {
       preset: datePreset,
       customStart: datePreset === 'custom' ? customStart : null,
       customEnd: datePreset === 'custom' ? customEnd : null
     });
+    const khushbooData = computeKhushbooAnalytics(rawChatLogs, {
+      preset: datePreset,
+      customStart: datePreset === 'custom' ? customStart : null,
+      customEnd: datePreset === 'custom' ? customEnd : null
+    });
     return { ...clickData, khushboo: khushbooData };
-  }, [rawLogs, rpcData, rawChatLogs, datePreset, customStart, customEnd]);
+  }, [rawLogs, rawChatLogs, datePreset, customStart, customEnd]);
 
   // Filtered Ask Khushboo Dialogues & Crux (Individual Turns)
   const filteredKhushbooTurns = useMemo(() => {
