@@ -87,17 +87,32 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
   const bottleCount = t.bottle_clicks || 0;
   const decantCount = t.decant_clicks || 0;
   const inquiredPipeline = Number(t.inquired_pipeline || 0);
+  const avgAov = totalWhatsAppClicks > 0 ? Math.round(inquiredPipeline / totalWhatsAppClicks) : 0;
+  const sessionConversionRate = uniqueSessions > 0 ? Number(((totalWhatsAppClicks / uniqueSessions) * 100).toFixed(1)) : 0;
+  const avgQueriesPerEngagedSession = uniqueSessions > 0 ? Number((totalSearches / uniqueSessions).toFixed(1)) : 0;
 
-  const sellerConversions = (rpc?.seller_conversions || []).map((x) => ({
-    seller: x.seller,
-    clicks: x.clicks,
-    uniqueShoppers: x.unique_shoppers || 0,
-    conversionShare: totalWhatsAppClicks > 0 ? ((x.clicks / totalWhatsAppClicks) * 100).toFixed(1) : '0',
-    bottleClicks: x.bottle_clicks || 0,
-    decantClicks: x.decant_clicks || 0,
-    pipelineValue: Number(x.pipeline_value || 0),
-    topPerfumes: [],
-  }));
+  const sellerConversions = (rpc?.seller_conversions || []).map((x) => {
+    const leads = x.clicks || 0;
+    const gmv = Number(x.pipeline_value || 0);
+    return {
+      sellerName: x.seller,
+      seller: x.seller,
+      totalLeads: leads,
+      clicks: leads,
+      uniqueShoppers: x.unique_shoppers || 0,
+      leadShare: totalWhatsAppClicks > 0 ? Number(((leads / totalWhatsAppClicks) * 100).toFixed(1)) : 0,
+      conversionShare: totalWhatsAppClicks > 0 ? ((leads / totalWhatsAppClicks) * 100).toFixed(1) : '0',
+      bottleLeads: x.bottle_clicks || 0,
+      decantLeads: x.decant_clicks || 0,
+      bottleClicks: x.bottle_clicks || 0,
+      decantClicks: x.decant_clicks || 0,
+      gmv,
+      pipelineValue: gmv,
+      aov: leads > 0 ? Math.round(gmv / leads) : 0,
+      topPerfumes: [],
+      lastConvertAt: null,
+    };
+  });
 
   const topSearches = (rpc?.top_searches || []).map((x) => ({
     query: x.query,
@@ -111,10 +126,24 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
   }));
 
   const topSources = (rpc?.top_sources || []).map((x) => ({
-    source: x.source,
+    id: (x.source || 'direct').toLowerCase(),
+    name: x.source || 'Direct',
+    source: x.source || 'Direct',
     sessions: x.sessions,
+    visits: x.events,
     events: x.events,
+    visitShare: totalEvents > 0 ? Number(((x.events / totalEvents) * 100).toFixed(1)) : 0,
     pct: uniqueSessions > 0 ? ((x.sessions / uniqueSessions) * 100).toFixed(1) : '0',
+  }));
+
+  const dailyRows = (rpc?.daily || []).slice().reverse();
+  const dailyVelocity = dailyRows.map((d) => ({
+    date: d.day,
+    label: d.day,
+    visits: d.sessions || 0,
+    events: d.events || 0,
+    leads: 0,
+    gmv: 0,
   }));
 
   const labelMap = {
@@ -127,36 +156,55 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
   };
 
   return {
-    timeframe: { label: labelMap[preset] || preset },
+    timeframe: { preset, label: labelMap[preset] || preset, eventsCount: totalEvents },
     totalEvents,
     uniqueSessions,
     kpis: {
       totalClicks: totalSearches + totalCardClicks + totalWhatsAppClicks,
-      totalSearches,
+      totalWhatsAppConverts: totalWhatsAppClicks,
+      totalBottleConverts: bottleCount,
+      totalDecantConverts: decantCount,
+      bottleConvertShare: totalWhatsAppClicks > 0 ? Number(((bottleCount / totalWhatsAppClicks) * 100).toFixed(1)) : 0,
+      decantConvertShare: totalWhatsAppClicks > 0 ? Number(((decantCount / totalWhatsAppClicks) * 100).toFixed(1)) : 0,
+      totalSessions: uniqueSessions,
+      engagedSessionsCount: uniqueSessions,
+      sessionConversionRate,
+      inquiredGmv: inquiredPipeline,
+      bottleGmv: inquiredPipeline,
+      decantGmv: 0,
+      avgAov,
       totalCardClicks,
-      whatsappConverts: totalWhatsAppClicks,
-      conversionRate: uniqueSessions > 0 ? ((totalWhatsAppClicks / uniqueSessions) * 100).toFixed(1) : '0',
-      bottleCount,
-      decantCount,
-      bottlePct: totalWhatsAppClicks > 0 ? Math.round((bottleCount / totalWhatsAppClicks) * 100) : 0,
-      decantPct: totalWhatsAppClicks > 0 ? Math.round((decantCount / totalWhatsAppClicks) * 100) : 0,
-      avgQueriesPerEngagedSession: uniqueSessions > 0 ? (totalSearches / uniqueSessions).toFixed(1) : '0',
-      engagedSessions: uniqueSessions,
-      inquiredPipeline,
-      aov: totalWhatsAppClicks > 0 ? Math.round(inquiredPipeline / totalWhatsAppClicks) : 0,
-      topConvertingSeller: sellerConversions[0]?.seller || 'N/A',
-      topConvertingLeads: sellerConversions[0]?.clicks || 0,
-      topConvertingPct: sellerConversions[0]?.conversionShare || '0',
+      totalSearches,
+      totalFilterEvents: 0,
+      totalSessionVisits: totalEvents,
+      totalUniqueVisitors: uniqueSessions,
+      redditShare: topSources.find((c) => c.id.includes('reddit'))?.visitShare || 0,
+      directShare: topSources.find((c) => c.id === 'direct')?.visitShare || 0,
+      googleShare: topSources.find((c) => c.id.includes('google'))?.visitShare || 0,
+      androidAppShare: 0,
+    },
+    aiInteraction: {
+      totalQueries: totalSearches,
+      engagedSessionsCount: uniqueSessions,
+      avgQueriesPerEngagedSession,
+      queryDepth: {},
+      queryDepthPercent: {},
+      totalZeroResults,
+      zeroResultRate: totalSearches > 0 ? Number(((totalZeroResults / totalSearches) * 100).toFixed(1)) : 0,
+      aiProfilesTriggered: 0,
+      topQueries: topSearches,
+    },
+    userFunnel: {
+      visitorSessions: uniqueSessions,
+      aiEngagedSessions: uniqueSessions,
+      cardOpens: totalCardClicks,
+      whatsAppConverts: totalWhatsAppClicks,
+      searchToCardRate: totalSearches > 0 ? Number(((totalCardClicks / totalSearches) * 100).toFixed(1)) : 0,
+      cardToBuyRate: totalCardClicks > 0 ? Number(((totalWhatsAppClicks / totalCardClicks) * 100).toFixed(1)) : 0,
+      visitorToBuyRate: sessionConversionRate,
     },
     sellerConversions,
-    ai: {
-      totalQueries: totalSearches,
-      totalZeroResults,
-      zeroResultRate: totalSearches > 0 ? ((totalZeroResults / totalSearches) * 100).toFixed(1) : '0',
-      avgQueriesPerEngagedSession: uniqueSessions > 0 ? (totalSearches / uniqueSessions).toFixed(1) : '0',
-      topSearches,
-      queryDepthDistribution: [],
-    },
+    dailyVelocity,
     traffic: {
       totalVisits: totalEvents,
       uniqueVisitors: uniqueSessions,
