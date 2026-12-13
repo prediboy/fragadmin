@@ -842,17 +842,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
             </span>
           </button>
 
-          <button
-            onClick={() => setActiveTab('live_stream')}
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg transition whitespace-nowrap ${
-              activeTab === 'live_stream'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-            }`}
-          >
-            <Activity className="w-4 h-4" />
-            Chronological Live Click Stream
-          </button>
+
 
         </div>
       </nav>
