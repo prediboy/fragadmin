@@ -49,3 +49,81 @@ AS $$
     'daily', COALESCE((SELECT jsonb_agg(row_to_json(daily)) FROM daily), '[]'::jsonb)
   );
 $$;
+
+
+-- Comprehensive GROUP BY summary for FragDashboard & FragAdmin (seller, product, search, source)
+CREATE OR REPLACE FUNCTION get_seller_analytics_summary(since_ts timestamptz DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+AS $$
+  WITH events AS (
+    SELECT
+      w.created_at,
+      w.session_id,
+      w.umbrella_title,
+      w.liked_perfumes->0 AS e
+    FROM wardrobe_logs w
+    WHERE (since_ts IS NULL OR w.created_at >= since_ts)
+      AND w.session_id IS NOT NULL
+      AND w.session_id NOT IN ('anon', 'anon_session')
+  ),
+  totals AS (
+    SELECT
+      COUNT(*)::int AS total_events,
+      COUNT(DISTINCT session_id)::int AS unique_sessions
+    FROM events
+  ),
+  top_searches AS (
+    SELECT
+      lower(trim(e->>'query')) AS query,
+      COUNT(*)::int AS count,
+      COUNT(*) FILTER (WHERE COALESCE((e->>'results_count')::int, 0) = 0)::int AS zero_results
+    FROM events
+    WHERE umbrella_title = 'EVENT:search_query'
+      AND NULLIF(trim(e->>'query'), '') IS NOT NULL
+    GROUP BY 1
+    ORDER BY count DESC
+    LIMIT 50
+  ),
+  top_sellers AS (
+    SELECT
+      COALESCE(NULLIF(e->>'seller_name', ''), NULLIF(e->>'seller', ''), 'Unknown') AS seller,
+      COUNT(*)::int AS clicks,
+      COUNT(DISTINCT session_id)::int AS unique_shoppers
+    FROM events
+    WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')
+    GROUP BY 1
+    ORDER BY clicks DESC
+    LIMIT 30
+  ),
+  top_perfumes AS (
+    SELECT
+      COALESCE(NULLIF(e->>'perfume_name', ''), NULLIF(e->>'fragrance_name', ''), NULLIF(e->>'name', ''), 'Unknown') AS perfume,
+      COUNT(*)::int AS clicks
+    FROM events
+    WHERE umbrella_title IN ('EVENT:card_click', 'EVENT:whatsapp_click', 'EVENT:decant_click')
+      AND COALESCE(NULLIF(e->>'perfume_name', ''), NULLIF(e->>'fragrance_name', ''), NULLIF(e->>'name', '')) IS NOT NULL
+    GROUP BY 1
+    ORDER BY clicks DESC
+    LIMIT 50
+  ),
+  top_sources AS (
+    SELECT
+      COALESCE(NULLIF(e->>'source', ''), 'direct') AS source,
+      COUNT(DISTINCT session_id)::int AS sessions,
+      COUNT(*)::int AS events
+    FROM events
+    GROUP BY 1
+    ORDER BY sessions DESC
+    LIMIT 25
+  )
+  SELECT jsonb_build_object(
+    'total_events', (SELECT total_events FROM totals),
+    'unique_sessions', (SELECT unique_sessions FROM totals),
+    'top_searches', COALESCE((SELECT jsonb_agg(row_to_json(top_searches)) FROM top_searches), '[]'::jsonb),
+    'top_sellers', COALESCE((SELECT jsonb_agg(row_to_json(top_sellers)) FROM top_sellers), '[]'::jsonb),
+    'top_perfumes', COALESCE((SELECT jsonb_agg(row_to_json(top_perfumes)) FROM top_perfumes), '[]'::jsonb),
+    'top_sources', COALESCE((SELECT jsonb_agg(row_to_json(top_sources)) FROM top_sources), '[]'::jsonb)
+  );
+$$;
