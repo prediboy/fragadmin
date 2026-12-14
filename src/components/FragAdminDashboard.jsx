@@ -3177,7 +3177,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                                 <td className="py-3 px-3 text-center">
                                   <div className="inline-flex flex-col items-center">
                                     <span className="text-sm font-bold text-cyan-400">
-                                      {f.count.toLocaleString()}
+                                      {(f.count || 0).toLocaleString()}
                                     </span>
                                     <div className="w-16 h-1 bg-slate-800 rounded-full overflow-hidden mt-1">
                                       <div
