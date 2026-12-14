@@ -154,8 +154,8 @@ AS $$
       COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:search_query' AND COALESCE((e->>'results_count')::int, 0) = 0)::int AS zero_results,
       COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click')::int AS total_card_clicks,
       COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click'))::int AS total_whatsapp_clicks,
-      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'type', 'bottle') <> 'decant')::int AS bottle_clicks,
-      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND e->>'type' = 'decant'))::int AS decant_clicks,
+      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', 'bottle') <> 'decant')::int AS bottle_clicks,
+      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', '') = 'decant'))::int AS decant_clicks,
       COALESCE(SUM(CASE WHEN umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click') AND (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS inquired_pipeline
     FROM events
   ),
@@ -164,8 +164,8 @@ AS $$
       COALESCE(NULLIF(e->>'seller_name', ''), NULLIF(e->>'seller', ''), 'Unknown') AS seller,
       COUNT(*)::int AS clicks,
       COUNT(DISTINCT session_id)::int AS unique_shoppers,
-      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'type', 'bottle') <> 'decant')::int AS bottle_clicks,
-      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND e->>'type' = 'decant'))::int AS decant_clicks,
+      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', 'bottle') <> 'decant')::int AS bottle_clicks,
+      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', '') = 'decant'))::int AS decant_clicks,
       COALESCE(SUM(CASE WHEN (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS pipeline_value
     FROM events
     WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')
