@@ -243,6 +243,14 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
       count: t.filter_events || 0,
       topBrands: [], topSellers: [], topFormats: [], topTabs: [], topDnas: [], topVibes: []
     },
+    catalogFilters: {
+      filterAdoptionRate: uniqueSessions > 0 ? Number((((t.filter_sessions || 0) / uniqueSessions) * 100).toFixed(1)) : 0,
+      filterSessionsCount: t.filter_sessions || 0,
+      totalSessions: uniqueSessions,
+      totalFilterEvents: t.filter_events || 0,
+      avgFilterDepth: (t.filter_sessions || 0) > 0 ? Number(((t.filter_events || 0) / t.filter_sessions).toFixed(1)) : 0,
+      allFiltersList: [],
+    },
   };
 }
 
