@@ -219,7 +219,25 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
       sources: topSources,
     },
     topBottles: topPerfumes,
-    topDecants: (rpc?.top_decants || []).map((x) => ({ name: x.perfume, clicks: x.clicks, gmv: Number(x.gmv || 0) })),
+    topDecants: (rpc?.top_decants || []).map((x) => ({ name: x.perfume, clicks: x.clicks, converts: x.clicks, gmv: Number(x.gmv || 0) })),
+    decantVsRetail: {
+      bottleConverts: bottleCount,
+      decantConverts: decantCount,
+      bottleGmv: Number(t.bottle_gmv ?? inquiredPipeline),
+      decantGmv: Number(t.decant_gmv ?? 0),
+      avgBottleAov: bottleCount > 0 ? Math.round(Number(t.bottle_gmv ?? inquiredPipeline) / bottleCount) : 0,
+      avgDecantAov: decantCount > 0 ? Math.round(Number(t.decant_gmv ?? 0) / decantCount) : 0,
+      topBottles: topPerfumes.map((x) => ({
+        name: x.name,
+        converts: x.clicks,
+        share: totalWhatsAppClicks > 0 ? Number(((x.clicks / totalWhatsAppClicks) * 100).toFixed(1)) : 0,
+      })),
+      topDecants: (rpc?.top_decants || []).map((x) => ({
+        name: x.perfume,
+        converts: x.clicks,
+        share: decantCount > 0 ? Number(((x.clicks / decantCount) * 100).toFixed(1)) : 0,
+      })),
+    },
     filterAdoption: {
       rate: uniqueSessions > 0 ? Number((((t.filter_sessions || 0) / uniqueSessions) * 100).toFixed(1)) : 0,
       count: t.filter_events || 0,
