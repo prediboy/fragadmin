@@ -177,12 +177,12 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
       engagedSessionsCount: uniqueSessions,
       sessionConversionRate,
       inquiredGmv: inquiredPipeline,
-      bottleGmv: inquiredPipeline,
-      decantGmv: 0,
+      bottleGmv: Number(t.bottle_gmv ?? inquiredPipeline),
+      decantGmv: Number(t.decant_gmv ?? 0),
       avgAov,
       totalCardClicks,
       totalSearches,
-      totalFilterEvents: 0,
+      totalFilterEvents: t.filter_events || 0,
       totalSessionVisits: totalEvents,
       totalUniqueVisitors: uniqueSessions,
       redditShare: topSources.find((c) => c.id.includes('reddit'))?.visitShare || 0,
@@ -219,8 +219,12 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
       sources: topSources,
     },
     topBottles: topPerfumes,
-    topDecants: [],
-    filterAdoption: { rate: 0, count: 0, topBrands: [], topSellers: [], topFormats: [], topTabs: [], topDnas: [], topVibes: [] },
+    topDecants: (rpc?.top_decants || []).map((x) => ({ name: x.perfume, clicks: x.clicks, gmv: Number(x.gmv || 0) })),
+    filterAdoption: {
+      rate: uniqueSessions > 0 ? Number((((t.filter_sessions || 0) / uniqueSessions) * 100).toFixed(1)) : 0,
+      count: t.filter_events || 0,
+      topBrands: [], topSellers: [], topFormats: [], topTabs: [], topDnas: [], topVibes: []
+    },
   };
 }
 

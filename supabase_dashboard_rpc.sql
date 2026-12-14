@@ -108,6 +108,17 @@ AS $$
     ORDER BY clicks DESC
     LIMIT 50
   ),
+  top_decants AS (
+    SELECT
+      COALESCE(NULLIF(e->>'name', ''), NULLIF(e->>'perfume_name', ''), NULLIF(e->>'fragrance_name', ''), 'Unknown') AS perfume,
+      COUNT(*)::int AS clicks,
+      COALESCE(SUM(CASE WHEN (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS gmv
+    FROM events
+    WHERE (umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', '') = 'decant'))
+    GROUP BY 1
+    ORDER BY clicks DESC
+    LIMIT 30
+  ),
   top_sources AS (
     SELECT
       COALESCE(NULLIF(e->>'source', ''), 'direct') AS source,
@@ -124,6 +135,7 @@ AS $$
     'top_searches', COALESCE((SELECT jsonb_agg(row_to_json(top_searches)) FROM top_searches), '[]'::jsonb),
     'top_sellers', COALESCE((SELECT jsonb_agg(row_to_json(top_sellers)) FROM top_sellers), '[]'::jsonb),
     'top_perfumes', COALESCE((SELECT jsonb_agg(row_to_json(top_perfumes)) FROM top_perfumes), '[]'::jsonb),
+    'top_decants', COALESCE((SELECT jsonb_agg(row_to_json(top_decants)) FROM top_decants), '[]'::jsonb),
     'top_sources', COALESCE((SELECT jsonb_agg(row_to_json(top_sources)) FROM top_sources), '[]'::jsonb)
   );
 $$;
@@ -156,7 +168,11 @@ AS $$
       COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click'))::int AS total_whatsapp_clicks,
       COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', 'bottle') <> 'decant')::int AS bottle_clicks,
       COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', '') = 'decant'))::int AS decant_clicks,
-      COALESCE(SUM(CASE WHEN umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click') AND (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS inquired_pipeline
+      COALESCE(SUM(CASE WHEN umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click') AND (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS inquired_pipeline,
+      COALESCE(SUM(CASE WHEN umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', 'bottle') <> 'decant' AND (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS bottle_gmv,
+      COALESCE(SUM(CASE WHEN (umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', '') = 'decant')) AND (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS decant_gmv,
+      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:filter_applied')::int AS filter_events,
+      COUNT(DISTINCT session_id) FILTER (WHERE umbrella_title = 'EVENT:filter_applied')::int AS filter_sessions
     FROM events
   ),
   seller_conversions AS (
@@ -196,6 +212,17 @@ AS $$
     ORDER BY clicks DESC
     LIMIT 50
   ),
+  top_decants AS (
+    SELECT
+      COALESCE(NULLIF(e->>'name', ''), NULLIF(e->>'perfume_name', ''), NULLIF(e->>'fragrance_name', ''), 'Unknown') AS perfume,
+      COUNT(*)::int AS clicks,
+      COALESCE(SUM(CASE WHEN (e->>'price') ~ '^[0-9]+(\.[0-9]+)?$' THEN (e->>'price')::numeric ELSE 0 END), 0)::numeric AS gmv
+    FROM events
+    WHERE (umbrella_title = 'EVENT:decant_click' OR (umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click') AND COALESCE(e->>'format', e->>'type', '') = 'decant'))
+    GROUP BY 1
+    ORDER BY clicks DESC
+    LIMIT 30
+  ),
   top_sources AS (
     SELECT
       COALESCE(NULLIF(e->>'source', ''), 'direct') AS source,
@@ -223,6 +250,7 @@ AS $$
     'seller_conversions', COALESCE((SELECT jsonb_agg(row_to_json(seller_conversions)) FROM seller_conversions), '[]'::jsonb),
     'top_searches', COALESCE((SELECT jsonb_agg(row_to_json(top_searches)) FROM top_searches), '[]'::jsonb),
     'top_perfumes', COALESCE((SELECT jsonb_agg(row_to_json(top_perfumes)) FROM top_perfumes), '[]'::jsonb),
+    'top_decants', COALESCE((SELECT jsonb_agg(row_to_json(top_decants)) FROM top_decants), '[]'::jsonb),
     'top_sources', COALESCE((SELECT jsonb_agg(row_to_json(top_sources)) FROM top_sources), '[]'::jsonb),
     'daily', COALESCE((SELECT jsonb_agg(row_to_json(daily)) FROM daily), '[]'::jsonb)
   );
