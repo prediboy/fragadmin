@@ -249,7 +249,15 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
       totalSessions: uniqueSessions,
       totalFilterEvents: t.filter_events || 0,
       avgFilterDepth: (t.filter_sessions || 0) > 0 ? Number(((t.filter_events || 0) / t.filter_sessions).toFixed(1)) : 0,
-      allFiltersList: [],
+      allFiltersList: (rpc?.top_filters || []).map((f) => ({
+        name: f.name,
+        category: f.category || 'Catalog',
+        count: f.count,
+        uniqueShoppers: f.unique_shoppers || 0,
+        share: (t.filter_events || 0) > 0 ? Number(((f.count / t.filter_events) * 100).toFixed(1)) : 0,
+        avgMatches: f.avg_matches || 0,
+        lastAppliedAt: null,
+      })),
     },
   };
 }

@@ -119,6 +119,19 @@ AS $$
     ORDER BY clicks DESC
     LIMIT 30
   ),
+  top_filters AS (
+    SELECT
+      COALESCE(NULLIF(e->>'summary', ''), 'Filter') AS name,
+      'Catalog' AS category,
+      COUNT(*)::int AS count,
+      COUNT(DISTINCT session_id)::int AS unique_shoppers,
+      ROUND(AVG(COALESCE((e->>'results_count')::numeric, 0)))::int AS avg_matches
+    FROM events
+    WHERE umbrella_title = 'EVENT:filter_applied'
+    GROUP BY 1
+    ORDER BY count DESC
+    LIMIT 50
+  ),
   top_sources AS (
     SELECT
       COALESCE(NULLIF(e->>'source', ''), 'direct') AS source,
@@ -136,6 +149,7 @@ AS $$
     'top_sellers', COALESCE((SELECT jsonb_agg(row_to_json(top_sellers)) FROM top_sellers), '[]'::jsonb),
     'top_perfumes', COALESCE((SELECT jsonb_agg(row_to_json(top_perfumes)) FROM top_perfumes), '[]'::jsonb),
     'top_decants', COALESCE((SELECT jsonb_agg(row_to_json(top_decants)) FROM top_decants), '[]'::jsonb),
+    'top_filters', COALESCE((SELECT jsonb_agg(row_to_json(top_filters)) FROM top_filters), '[]'::jsonb),
     'top_sources', COALESCE((SELECT jsonb_agg(row_to_json(top_sources)) FROM top_sources), '[]'::jsonb)
   );
 $$;
@@ -223,6 +237,19 @@ AS $$
     ORDER BY clicks DESC
     LIMIT 30
   ),
+  top_filters AS (
+    SELECT
+      COALESCE(NULLIF(e->>'summary', ''), 'Filter') AS name,
+      'Catalog' AS category,
+      COUNT(*)::int AS count,
+      COUNT(DISTINCT session_id)::int AS unique_shoppers,
+      ROUND(AVG(COALESCE((e->>'results_count')::numeric, 0)))::int AS avg_matches
+    FROM events
+    WHERE umbrella_title = 'EVENT:filter_applied'
+    GROUP BY 1
+    ORDER BY count DESC
+    LIMIT 50
+  ),
   top_sources AS (
     SELECT
       COALESCE(NULLIF(e->>'source', ''), 'direct') AS source,
@@ -251,6 +278,7 @@ AS $$
     'top_searches', COALESCE((SELECT jsonb_agg(row_to_json(top_searches)) FROM top_searches), '[]'::jsonb),
     'top_perfumes', COALESCE((SELECT jsonb_agg(row_to_json(top_perfumes)) FROM top_perfumes), '[]'::jsonb),
     'top_decants', COALESCE((SELECT jsonb_agg(row_to_json(top_decants)) FROM top_decants), '[]'::jsonb),
+    'top_filters', COALESCE((SELECT jsonb_agg(row_to_json(top_filters)) FROM top_filters), '[]'::jsonb),
     'top_sources', COALESCE((SELECT jsonb_agg(row_to_json(top_sources)) FROM top_sources), '[]'::jsonb),
     'daily', COALESCE((SELECT jsonb_agg(row_to_json(daily)) FROM daily), '[]'::jsonb)
   );
