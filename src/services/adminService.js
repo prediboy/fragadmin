@@ -263,6 +263,7 @@ export function buildAnalyticsFromFragAdminRpc(rpc, preset = '7d') {
         uniqueShoppers: f.unique_shoppers || 0,
         share: (t.filter_events || 0) > 0 ? Number(((f.count / t.filter_events) * 100).toFixed(1)) : 0,
         avgMatches: f.avg_matches || 0,
+        avgResults: f.avg_matches || 0,
         lastAppliedAt: null,
       })),
     },

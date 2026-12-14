@@ -3200,7 +3200,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
 
                                 <td className="py-3 px-3 text-right">
                                   <span className="text-slate-400">
-                                    {f.avgResults.toLocaleString()} items
+                                    {(f.avgResults || 0).toLocaleString()} items
                                   </span>
                                 </td>
 
