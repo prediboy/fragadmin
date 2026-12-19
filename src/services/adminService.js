@@ -1647,3 +1647,28 @@ export function computeKhushbooAnalytics(rawChatMessages = [], { preset = '7d', 
     multiTurnSessionsCount: conversationThreads.filter(t => t.isMultiTurn).length
   };
 }
+
+export async function fetchDiscoveryNominations() {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('daily_discoveries')
+    .select('id, discovery_date, fragrance_id, fragrance_name, brand, seller_name, pitch, rating_value, status, created_at')
+    .order('created_at', { ascending: false })
+    .limit(30);
+  if (error) return [];
+  return data || [];
+}
+
+export async function updateDiscoveryNomination(id, { status, discoveryDate }) {
+  if (!supabase) return false;
+  const payload = {
+    status,
+    approved_at: status === 'approved' ? new Date().toISOString() : null
+  };
+  if (discoveryDate) payload.discovery_date = discoveryDate;
+  const { error } = await supabase
+    .from('daily_discoveries')
+    .update(payload)
+    .eq('id', id);
+  return !error;
+}
