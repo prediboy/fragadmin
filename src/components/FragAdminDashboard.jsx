@@ -3478,21 +3478,21 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-400" />
-                Scent Discovery of the Day — 20-Day Pipeline ({discoveries.filter(d => d.status === 'pending').length} pending)
+                Underrated Discovery — Pipeline ({discoveries.filter(d => d.status === 'pending').length} queued)
               </h3>
               <p className="text-xs text-slate-400 font-mono">
-                Least-clicked, multi-seller 4.0★+ gems + seller nominations. FragSeeker vote = +2 weight.
+                Least-clicked, multi-seller &gt;4.0★ gems under ₹4,500. FragSeeker vote = 0.5 weight.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={async () => {
-                  await seedFragSeekerPipeline(20);
+                  await seedFragSeekerPipeline(300);
                   loadDiscoveries();
                 }}
                 className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-mono font-bold cursor-pointer"
               >
-                Build 20-Day Pipeline
+                Build 300 Pipeline
               </button>
               <button
                 onClick={loadDiscoveries}
@@ -3531,7 +3531,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-bold cursor-pointer"
                     >
-                      +2 Vote
+                      0.5 Vote
                     </button>
                     <button
                       onClick={async () => {
