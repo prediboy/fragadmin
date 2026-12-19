@@ -3513,7 +3513,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                   <div className="flex items-center gap-2 pt-1">
                     <button
                       onClick={async () => {
-                        const today = new Date().toISOString().slice(0, 10);
+                        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
                         await updateDiscoveryNomination(d.id, { status: 'approved', discoveryDate: d.discovery_date || today });
                         loadDiscoveries();
                       }}
