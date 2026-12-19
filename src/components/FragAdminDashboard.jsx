@@ -16,7 +16,9 @@ import {
   computeKhushbooAnalytics,
   getDateBoundaries,
   fetchDiscoveryNominations,
-  updateDiscoveryNomination
+  updateDiscoveryNomination,
+  seedFragSeekerPipeline,
+  voteAsFragSeeker
 } from '../services/adminService.js';
 import DailyTrendChart from './DailyTrendChart.jsx';
 
@@ -3470,19 +3472,28 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
           </>
         )}
 
-        {/* Scent Discovery of the Day — Seller Nominations Queue */}
-        {discoveries.length > 0 && (
-          <section className="mt-8 bg-[#12141C] border border-[#232738] rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
-                  Scent Discovery of the Day — Seller Nominations ({discoveries.filter(d => d.status === 'pending').length} pending)
-                </h3>
-                <p className="text-xs text-slate-400 font-mono">
-                  Approve underrated 4.0★+ picks to feature at the top of FragScanner1.
-                </p>
-              </div>
+        {/* Scent Discovery of the Day — Seller Nominations & 20-Day Pipeline */}
+        <section className="mt-8 bg-[#12141C] border border-[#232738] rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                Scent Discovery of the Day — 20-Day Pipeline ({discoveries.filter(d => d.status === 'pending').length} pending)
+              </h3>
+              <p className="text-xs text-slate-400 font-mono">
+                Least-clicked, multi-seller 4.0★+ gems + seller nominations. FragSeeker vote = +2 weight.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={async () => {
+                  await seedFragSeekerPipeline(20);
+                  loadDiscoveries();
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-mono font-bold cursor-pointer"
+              >
+                Build 20-Day Pipeline
+              </button>
               <button
                 onClick={loadDiscoveries}
                 className="px-2.5 py-1.5 rounded-lg border border-[#262B3D] text-xs font-mono text-slate-300 hover:text-white cursor-pointer"
@@ -3490,8 +3501,10 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                 Refresh
               </button>
             </div>
+          </div>
+          {discoveries.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {discoveries.slice(0, 9).map((d) => (
+              {discoveries.slice(0, 12).map((d) => (
                 <div key={d.id} className="p-3 rounded-xl bg-[#0B0D13] border border-[#232738] text-xs font-mono space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-white truncate">{d.fragrance_name}</span>
@@ -3507,10 +3520,19 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                   </div>
                   <div className="text-[11px] text-slate-300">“{d.pitch}”</div>
                   <div className="text-[10px] text-slate-500 flex items-center justify-between">
-                    <span>Seller: {d.seller_name} • ★ {d.rating_value || '—'}</span>
+                    <span>{d.seller_name} • ★ {d.rating_value ? Number(d.rating_value).toFixed(2) : '—'} • {d.votes_count || 0} votes</span>
                     {d.discovery_date && <span>📅 {d.discovery_date}</span>}
                   </div>
                   <div className="flex items-center gap-2 pt-1">
+                    <button
+                      onClick={async () => {
+                        await voteAsFragSeeker(d.id);
+                        loadDiscoveries();
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-bold cursor-pointer"
+                    >
+                      +2 Vote
+                    </button>
                     <button
                       onClick={async () => {
                         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -3520,7 +3542,7 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                       className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Check className="w-3 h-3" />
-                      <span>Approve Today</span>
+                      <span>Approve</span>
                     </button>
                     <button
                       onClick={async () => {
@@ -3535,8 +3557,8 @@ export default function FragAdminDashboard({ isDark, onToggleTheme, onOpenSeller
                 </div>
               ))}
             </div>
-          </section>
-        )}
+          )}
+        </section>
 
       </main>
 

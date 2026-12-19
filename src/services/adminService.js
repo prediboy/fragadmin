@@ -1652,11 +1652,34 @@ export async function fetchDiscoveryNominations() {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('daily_discoveries')
-    .select('id, discovery_date, fragrance_id, fragrance_name, brand, seller_name, pitch, rating_value, status, created_at')
-    .order('created_at', { ascending: false })
+    .select('id, discovery_date, fragrance_id, fragrance_name, brand, seller_name, pitch, rating_value, status, votes_count, seller_count, clicks_30d, created_at')
+    .order('discovery_date', { ascending: true, nullsFirst: true })
+    .order('votes_count', { ascending: false })
     .limit(30);
-  if (error) return [];
+  if (error) {
+    const { data: basic } = await supabase
+      .from('daily_discoveries')
+      .select('id, discovery_date, fragrance_id, fragrance_name, brand, seller_name, pitch, rating_value, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(30);
+    return basic || [];
+  }
   return data || [];
+}
+
+export async function seedFragSeekerPipeline(days = 20) {
+  if (!supabase) return null;
+  const { data } = await supabase.rpc('seed_discovery_pipeline', { p_days: days });
+  return data;
+}
+
+export async function voteAsFragSeeker(discoveryId) {
+  if (!supabase) return null;
+  const { data } = await supabase.rpc('vote_discovery', {
+    p_discovery_id: discoveryId,
+    p_voter_name: 'FragSeeker'
+  });
+  return data;
 }
 
 export async function updateDiscoveryNomination(id, { status, discoveryDate }) {
